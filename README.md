@@ -39,7 +39,7 @@ Adjust the contained host/port to match the information of your gateway.
 ## Requirements
 
 * Webserver with support for Lua Scripts running as cgi-bin.
-* TCP-based Gateway to the CAN system, e.g. can2lan.
+* UDP-based Gateway to the CAN system, e.g. the Märklin CS2 CAN-UDP gateway.
 
 The easiest way to fulfill them is when running on a [SRSEII](http://lnxpps.de/can2udp/srseII/).
 Almost as easy is running it in the provided Docker container.
@@ -85,8 +85,12 @@ cp remote-host.txt.example remote-host.txt
 ```
 
 If present, `remote-host.txt` must contain exactly one trimmed `host:port` line,
-with a TCP port from 1 through 65535. If the file is absent, the default remote
+with a UDP port from 1 through 65535. If the file is absent, the default remote
 endpoint is `localhost:15731`.
+
+The application sends each 13-byte CAN packet as a UDP datagram to the configured
+gateway endpoint (default UDP port `15731`). It does not listen for gateway
+traffic; the CS2 gateway's return traffic is sent to UDP port `15730`.
 
 ## Configuration
 

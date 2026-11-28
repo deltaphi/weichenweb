@@ -1,7 +1,7 @@
 ## Purpose
 
 Build a Lua CGI application that serves one web page for controlling turnouts.
-An existing web server invokes the CGI script; the application also has a TCP
+An existing web server invokes the CGI script; the application also has a UDP
 client connection to the railway control system (the remote system).
 
 ## Web page
@@ -86,17 +86,18 @@ copy of the FIFO list for display and does not modify its stored order.
 - Each CGI invocation reads the remote endpoint before handling the request. The
   file, when present, must contain exactly one non-empty, trimmed line in
   `host:port` format, where `host` is the remote host name or address and
-  `port` is a numeric TCP port from 1 through 65535. If the file is missing,
+  `port` is a numeric UDP port from 1 through 65535. If the file is missing,
   the application uses `localhost:15731`.
 - The application must reject unreadable, malformed, or ambiguous endpoint
   files and report the configuration error when the CGI process starts.
   Whitespace at the beginning or end of the single line is ignored;
   additional non-empty lines are invalid.
-- For each accepted action, the CGI process opens a TCP connection to the host
-  and port from the endpoint file, uses a two-second socket timeout, sends the
-  packet with a full-write loop, and closes the connection when the invocation
-  exits.
-- Packets sent and received on this connection must follow `Accessory-Packet.md`.
+- For each accepted action, the CGI process opens a UDP socket, sends exactly
+  one 13-byte datagram to the host and port from the endpoint file, and closes
+  the socket. The default CS2 gateway destination port is UDP 15731. The
+  application does not receive gateway traffic; the gateway's documented
+  return destination port is UDP 15730.
+- The outgoing datagram must follow `Accessory-Packet.md`.
 - `Accessory-Packet.md` is a required project document and must define packet
   framing, the address and state encoding, acknowledgements, and error
   handling. No packet format may be inferred from this file alone.
@@ -129,5 +130,5 @@ copy of the FIFO list for display and does not modify its stored order.
 - The application must run on Lua 5.1 and nixio as supplied by the OpenWrt
   21.02.7 development container. The implementation must not use Lua 5.2+
   syntax or native bitwise operators.
-- TCP connections use nixio: connect is nonblocking with a two-second poll
-  timeout, and socket sends use a two-second send timeout and a full-write loop.
+- UDP sends use nixio and a two-second send timeout. A successful send must
+  report all 13 bytes of the datagram.

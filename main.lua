@@ -40,7 +40,7 @@ local function read_remote_host(path)
   local host, port_text = lines[1]:match("^([^:]+):(%d+)$")
   local port = port_text and tonumber(port_text)
   if not host or not port or port < 1 or port > 65535 then
-    error(path .. " must use host:port format with a TCP port from 1 to 65535")
+    error(path .. " must use host:port format with a UDP port from 1 to 65535")
   end
   return host, port
 end
@@ -129,57 +129,20 @@ local function accessory_packet(address, state, power)
     .. string.char(state_byte, power, 0x00, 0x00)
 end
 
-local remote_socket
-local function close_remote()
-  if remote_socket then remote_socket:close(); remote_socket = nil end
-end
-
-local function wait_for_socket(connection, event)
-  local count = nixio.poll({{
-    fd = connection,
-    events = nixio.poll_flags(event),
-  }}, 2000)
-  return count and count > 0
-end
-
-local function send_all(connection, data)
-  local position = 1
-  while position <= #data do
-    local sent, send_error = connection:send(data:sub(position))
-    if not sent then return nil, send_error end
-    position = position + sent
-  end
-  return true
-end
-
 local function send_accessory(address, state, power)
-  if not remote_socket then
-    local connection, socket_error = nixio.socket("inet", "stream")
-    if not connection then return nil, socket_error end
-    connection:setblocking(false)
-    local connected, connect_error = connection:connect(config.remote_host, config.remote_port)
-    if not connected then
-      if connect_error ~= nixio.const_sock.EINPROGRESS
-          and connect_error ~= nixio.const_sock.EWOULDBLOCK then
-        connection:close()
-        return nil, nixio.strerror(connect_error)
-      end
-      if not wait_for_socket(connection, "out") then
-        connection:close()
-        return nil, "connection timeout"
-      end
-      local socket_error = connection:getopt("socket", "error")
-      if socket_error and socket_error ~= 0 then
-        connection:close()
-        return nil, nixio.strerror(socket_error)
-      end
-    end
-    connection:setblocking(true)
-    connection:setopt("socket", "sndtimeo", 2)
-    remote_socket = connection
+  local connection, socket_error = nixio.socket("inet", "dgram")
+  if not connection then return nil, socket_error end
+  connection:setopt("socket", "sndtimeo", 2)
+  local connected, connect_error = connection:connect(config.remote_host, config.remote_port)
+  if not connected then
+    connection:close()
+    return nil, nixio.strerror(connect_error)
   end
-  local sent, send_error = send_all(remote_socket, accessory_packet(address, state, power))
-  if not sent then close_remote(); return nil, send_error end
+  local packet = accessory_packet(address, state, power)
+  local sent, send_error = connection:send(packet)
+  connection:close()
+  if not sent then return nil, send_error end
+  if sent ~= #packet then return nil, "incomplete UDP datagram" end
   return true
 end
 

@@ -172,12 +172,8 @@ The complete transport packet is:
 
 ## Sending
 
-The packet must be sent as one complete 13-byte message. With TCP, use a
-full-write loop because one `Write` call is not guaranteed to write every byte.
-The receiver must read exactly 13 bytes at a time because TCP does not preserve
-message boundaries.
-
-The protocol document describes the original gateway as UDP rather than TCP.
-That gateway accepts only UDP datagrams of exactly 13 bytes on port `15731` and
-discards packets of other lengths. If the remote host is that gateway, UDP is
-required even though the application currently uses TCP.
+The packet must be sent as one complete 13-byte UDP datagram. The original
+gateway accepts UDP datagrams of exactly 13 bytes on port `15731` and discards
+packets of other lengths. Gateway CAN traffic is sent to the configured
+destination IP on UDP port `15730`; this application currently only sends
+commands and does not receive that return traffic.
